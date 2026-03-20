@@ -1,0 +1,8 @@
+node_modules
+build
+.svelte-kit
+coverage
+.env
+.git
+test-docs
+*.test.ts
