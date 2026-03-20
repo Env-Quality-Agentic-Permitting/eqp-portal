@@ -2,6 +2,14 @@
   import PermitCard from '$lib/components/PermitCard.svelte';
 
   let { data } = $props();
+
+  const filter = $derived(data.filter || 'all');
+
+  const tabs = [
+    { key: 'all', label: 'All' },
+    { key: 'active', label: 'Active' },
+    { key: 'completed', label: 'Completed' },
+  ];
 </script>
 
 <div class="space-y-6">
@@ -15,12 +23,34 @@
     </a>
   </div>
 
+  <!-- Filter Tabs -->
+  <div class="flex gap-1 rounded-lg bg-gray-100 p-1">
+    {#each tabs as tab}
+      <a
+        href="/dashboard?filter={tab.key}"
+        class="flex-1 rounded-md px-3 py-2 text-center text-sm font-medium transition-colors {
+          filter === tab.key
+            ? 'bg-white text-gray-900 shadow-sm'
+            : 'text-gray-600 hover:text-gray-900'
+        }"
+      >
+        {tab.label}
+      </a>
+    {/each}
+  </div>
+
   {#if data.permits.length === 0}
     <div class="rounded-lg border-2 border-dashed border-gray-300 p-12 text-center">
-      <p class="text-gray-500">You have no permit applications yet.</p>
-      <p class="mt-2 text-sm text-gray-400">
-        Click "New Permit Application" to get started.
-      </p>
+      {#if filter === 'all'}
+        <p class="text-gray-500">You have no permit applications yet.</p>
+        <p class="mt-2 text-sm text-gray-400">
+          Click "New Permit Application" to get started.
+        </p>
+      {:else if filter === 'active'}
+        <p class="text-gray-500">No active permits.</p>
+      {:else}
+        <p class="text-gray-500">No completed permits.</p>
+      {/if}
     </div>
   {:else}
     <div class="space-y-3">

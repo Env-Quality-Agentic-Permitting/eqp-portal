@@ -22,6 +22,12 @@
           >
             Dashboard
           </a>
+          <a
+            href="/profile"
+            class="text-sm font-medium text-gray-600 hover:text-gray-900"
+          >
+            Profile
+          </a>
         </nav>
       </div>
 
