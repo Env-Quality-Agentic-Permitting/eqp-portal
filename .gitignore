@@ -5,3 +5,4 @@ build/
 dist/
 coverage/
 test-docs/
+.DS_Store
