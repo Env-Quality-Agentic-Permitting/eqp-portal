@@ -1,0 +1,48 @@
+stages:
+  - lint
+  - test
+  - build
+
+default:
+  image: node:20-alpine
+
+lint:
+  stage: lint
+  before_script:
+    - npm ci --legacy-peer-deps
+  script:
+    - npm run lint
+    - npm run typecheck
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+
+unit-tests:
+  stage: test
+  before_script:
+    - npm ci --legacy-peer-deps
+  script:
+    - npm run test:unit
+  coverage: '/Lines\s*:\s*(\d+\.?\d*)%/'
+  rules:
+    - if: '$CI_PIPELINE_SOURCE == "merge_request_event"'
+    - if: '$CI_PIPELINE_SOURCE == "push" && $CI_COMMIT_BRANCH == "main"'
+
+build:
+  stage: build
+  before_script:
+    - npm ci --legacy-peer-deps
+  script:
+    - npm run build
+  variables:
+    PUBLIC_SUPABASE_URL: $PUBLIC_SUPABASE_URL
+    PUBLIC_SUPABASE_ANON_KEY: $PUBLIC_SUPABASE_ANON_KEY
+    EQP_API_URL: $EQP_API_URL
+    EQP_ENV: production
+    EQP_SERVICE_NAME: eqp-portal
+  artifacts:
+    paths:
+      - build/
+    expire_in: 1 day
+  rules:
+    - if: '$CI_COMMIT_BRANCH == "main"'
