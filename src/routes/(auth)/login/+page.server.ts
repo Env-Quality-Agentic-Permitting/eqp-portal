@@ -19,7 +19,18 @@ export const actions: Actions = {
     });
 
     if (error) {
-      return fail(400, { error: 'Invalid email or password.', email });
+      // Provide specific error messages based on Supabase Auth error
+      let message = 'Invalid email or password.';
+      if (error.message.includes('Invalid login credentials')) {
+        message = 'Invalid email or password. Please check your credentials and try again.';
+      } else if (error.message.includes('Email not confirmed')) {
+        message = 'Your email has not been confirmed. Please check your inbox for a confirmation link.';
+      } else if (error.message.includes('too many requests')) {
+        message = 'Too many login attempts. Please wait a moment and try again.';
+      } else if (error.status === 500 || error.message.includes('fetch')) {
+        message = 'Unable to reach the authentication service. Please try again in a moment.';
+      }
+      return fail(400, { error: message, email });
     }
 
     const returnTo = url.searchParams.get('returnTo') || '/dashboard';

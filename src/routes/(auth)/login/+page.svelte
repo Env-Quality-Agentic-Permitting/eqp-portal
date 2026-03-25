@@ -1,5 +1,15 @@
 <script lang="ts">
+  import { page } from '$app/stores';
+
   let { form } = $props();
+
+  const errorParam = $derived($page.url.searchParams.get('error'));
+
+  const errorMessages: Record<string, string> = {
+    no_session: 'Your session has expired. Please sign in again.',
+  };
+
+  const sessionError = $derived(errorParam ? errorMessages[errorParam] ?? null : null);
 </script>
 
 <div class="flex min-h-screen items-center justify-center bg-gray-50">
@@ -8,6 +18,12 @@
       <h1 class="text-center text-2xl font-bold text-gray-900">EQP Permitting</h1>
       <p class="mt-2 text-center text-sm text-gray-600">Sign in to your account</p>
     </div>
+
+    {#if sessionError}
+      <div class="rounded border border-yellow-200 bg-yellow-50 p-3 text-sm text-yellow-700">
+        {sessionError}
+      </div>
+    {/if}
 
     {#if form?.error}
       <div class="rounded border border-red-200 bg-red-50 p-3 text-sm text-red-700">
