@@ -23,6 +23,12 @@
             Dashboard
           </a>
           <a
+            href="/apply"
+            class="text-sm font-medium text-blue-600 hover:text-blue-800"
+          >
+            Apply for Permit
+          </a>
+          <a
             href="/profile"
             class="text-sm font-medium text-gray-600 hover:text-gray-900"
           >

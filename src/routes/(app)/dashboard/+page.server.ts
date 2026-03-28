@@ -2,7 +2,7 @@ import type { PageServerLoad } from './$types';
 import { createSupabaseServerClient } from '$lib/server/supabase';
 import { createApiClient, ApiError } from '$lib/server/api';
 
-const ACTIVE_STATUSES = ['submitted', 'processing', 'analysis_failed', 'pending_review', 'awaiting_applicant_response'];
+const ACTIVE_STATUSES = ['submitted', 'processing', 'analysis_failed', 'pending_review', 'awaiting_applicant_response', 'workflow_managed'];
 const COMPLETED_STATUSES = ['approved', 'denied'];
 
 export const load: PageServerLoad = async ({ cookies, url }) => {
