@@ -187,7 +187,7 @@
   </div>
 
   <!-- Form sections -->
-  <form on:submit|preventDefault={handleSubmit}>
+  <form onsubmit={(e) => { e.preventDefault(); handleSubmit(); }}>
     {#each schema.sections as section}
       <DynamicSection
         {section}
