@@ -37,8 +37,6 @@
     formData: Record<string, unknown>;
     errors: Record<string, string>;
     onchange: (fieldId: string, value: unknown) => void;
-    onaddentry?: (sectionId: string) => void;
-    onremoveentry?: (sectionId: string, index: number) => void;
   }
 
   let {
@@ -46,8 +44,6 @@
     formData,
     errors = {},
     onchange,
-    onaddentry,
-    onremoveentry,
   }: Props = $props();
 
   /**

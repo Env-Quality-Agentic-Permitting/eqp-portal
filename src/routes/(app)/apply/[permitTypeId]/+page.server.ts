@@ -96,7 +96,7 @@ export const actions: Actions = {
 
     try {
       const result = await api.post<{
-        permit: Record<string, unknown>;
+        permit: { id: string };
         permit_type: Record<string, unknown>;
         current_state: Record<string, unknown>;
       }>('/v1/permits/workflow', {
@@ -105,13 +105,12 @@ export const actions: Actions = {
         application_data: applicationData,
       });
 
-      const permitId = result.permit.id as string;
-      redirect(303, `/permits/${permitId}?submitted=true`);
+      // Return permit ID so client can upload files before redirecting
+      return { permitId: result.permit.id };
     } catch (err) {
       if (err instanceof ApiError) {
         return fail(err.status, { error: err.message });
       }
-      // Re-throw redirects
       throw err;
     }
   },

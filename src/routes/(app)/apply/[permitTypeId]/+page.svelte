@@ -1,6 +1,8 @@
 <script lang="ts">
+  import { goto } from '$app/navigation';
   import { DynamicForm, type FormDefinition, type SelectedFile } from '$lib/components/forms';
   import type { PermitType } from '$lib/types';
+  import { toasts } from '$lib/stores/toast';
 
   let { data, form } = $props();
 
@@ -9,23 +11,106 @@
   const feeInfo = $derived(data.feeInfo as { amount: number; breakdown: string } | null);
 
   let submitting = $state(false);
+  let submitStatus = $state('');
+
+  async function uploadFile(permitId: string, file: File, submissionRound: number): Promise<boolean> {
+    try {
+      // Step 1: Get presigned URL
+      const urlRes = await fetch('/api/upload-url', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          permitId,
+          filename: file.name,
+          mimeType: file.type || 'application/pdf',
+          sizeBytes: file.size,
+          submissionRound,
+        }),
+      });
+      if (!urlRes.ok) return false;
+      const { uploadUrl, storagePath } = await urlRes.json();
+
+      // Step 2: Upload to storage
+      const uploadRes = await fetch(uploadUrl, {
+        method: 'PUT',
+        headers: { 'Content-Type': file.type || 'application/pdf' },
+        body: file,
+      });
+      if (!uploadRes.ok) return false;
+
+      // Step 3: Confirm upload
+      const confirmRes = await fetch('/api/upload-confirm', {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          permitId,
+          storagePath,
+          filename: file.name,
+          mimeType: file.type || 'application/pdf',
+          sizeBytes: file.size,
+          submissionRound,
+        }),
+      });
+      return confirmRes.ok;
+    } catch {
+      return false;
+    }
+  }
 
   async function handleFormSubmit(formData: Record<string, unknown>, files: SelectedFile[]) {
     submitting = true;
+    submitStatus = 'Submitting application...';
 
-    const hiddenForm = document.getElementById('submit-form') as HTMLFormElement;
-    const dataInput = hiddenForm.querySelector('[name="application_data"]') as HTMLInputElement;
-    const intentInput = hiddenForm.querySelector('[name="intent_statement"]') as HTMLInputElement;
-    const filesInput = hiddenForm.querySelector('[name="pending_files"]') as HTMLInputElement;
-    dataInput.value = JSON.stringify(formData);
-    intentInput.value = `Application for ${permitType.name}`;
-    filesInput.value = JSON.stringify(files.map((f) => ({
-      attachmentId: f.attachmentId,
-      filename: f.file.name,
-      mimeType: f.file.type || 'application/pdf',
-      sizeBytes: f.file.size,
-    })));
-    hiddenForm.requestSubmit();
+    try {
+      // Step 1: Create the permit via server action
+      const res = await fetch('?/submit', {
+        method: 'POST',
+        body: createFormData(formData),
+      });
+
+      const result = await res.json();
+
+      // SvelteKit form action responses: { type: 'success', data: { permitId } } or { type: 'failure', data: { error } }
+      if (result.type === 'failure') {
+        toasts.add(result.data?.error ?? 'Submission failed', 'error');
+        submitting = false;
+        return;
+      }
+
+      const permitId = result.data?.permitId as string | undefined;
+      if (!permitId) {
+        toasts.add('Application submitted but could not retrieve permit ID.', 'error');
+        await goto('/dashboard');
+        return;
+      }
+
+      // Step 2: Upload selected files
+      if (files.length > 0) {
+        submitStatus = `Uploading ${files.length} file(s)...`;
+        let uploaded = 0;
+        for (const f of files) {
+          const ok = await uploadFile(permitId, f.file, 1);
+          uploaded++;
+          if (!ok) {
+            toasts.add(`Failed to upload ${f.file.name}. You can upload it from the permit detail page.`, 'error');
+          }
+          submitStatus = `Uploading files (${uploaded}/${files.length})...`;
+        }
+      }
+
+      // Step 3: Redirect to permit detail
+      await goto(`/permits/${permitId}?submitted=true`);
+    } catch (err) {
+      toasts.add('An unexpected error occurred. Please try again.', 'error');
+      submitting = false;
+    }
+  }
+
+  function createFormData(applicationData: Record<string, unknown>): FormData {
+    const fd = new FormData();
+    fd.set('application_data', JSON.stringify(applicationData));
+    fd.set('intent_statement', `Application for ${permitType.name}`);
+    return fd;
   }
 </script>
 
@@ -90,15 +175,8 @@
     <div class="fixed inset-0 bg-black/20 flex items-center justify-center z-50">
       <div class="bg-white rounded-lg p-6 shadow-xl text-center">
         <div class="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
-        <p class="mt-3 text-sm text-gray-700">Submitting application...</p>
+        <p class="mt-3 text-sm text-gray-700">{submitStatus}</p>
       </div>
     </div>
   {/if}
 </div>
-
-<!-- Hidden form for server submission -->
-<form id="submit-form" method="POST" action="?/submit" class="hidden">
-  <input type="hidden" name="application_data" value="" />
-  <input type="hidden" name="intent_statement" value="" />
-  <input type="hidden" name="pending_files" value="" />
-</form>
