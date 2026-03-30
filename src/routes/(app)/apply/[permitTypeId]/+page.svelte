@@ -1,29 +1,24 @@
 <script lang="ts">
   import { DynamicForm, type FormDefinition, type SelectedFile } from '$lib/components/forms';
+  import type { PermitType } from '$lib/types';
 
   let { data, form } = $props();
 
-  const permitType = $derived(data.permitType as Record<string, unknown>);
+  const permitType = $derived(data.permitType as unknown as PermitType);
   const formSchema = $derived(data.formSchema as FormDefinition | null);
-  const feeInfo = $derived(data.feeInfo as Record<string, unknown> | null);
+  const feeInfo = $derived(data.feeInfo as { amount: number; breakdown: string } | null);
 
   let submitting = $state(false);
-
-  function handleFormChange(formData: Record<string, unknown>) {
-    // Auto-save callback — could persist draft to server in future
-  }
 
   async function handleFormSubmit(formData: Record<string, unknown>, files: SelectedFile[]) {
     submitting = true;
 
-    // Submit form data via hidden form (creates the permit)
     const hiddenForm = document.getElementById('submit-form') as HTMLFormElement;
     const dataInput = hiddenForm.querySelector('[name="application_data"]') as HTMLInputElement;
     const intentInput = hiddenForm.querySelector('[name="intent_statement"]') as HTMLInputElement;
     const filesInput = hiddenForm.querySelector('[name="pending_files"]') as HTMLInputElement;
     dataInput.value = JSON.stringify(formData);
     intentInput.value = `Application for ${permitType.name}`;
-    // Pass file metadata so server action knows to expect uploads
     filesInput.value = JSON.stringify(files.map((f) => ({
       attachmentId: f.attachmentId,
       filename: f.file.name,
@@ -57,7 +52,7 @@
           <h3 class="text-sm font-medium text-blue-800">Application Fee</h3>
           <p class="text-xs text-blue-600">{feeInfo.breakdown}</p>
         </div>
-        <span class="text-lg font-bold text-blue-900">${(feeInfo.amount as number).toLocaleString()}</span>
+        <span class="text-lg font-bold text-blue-900">${feeInfo.amount.toLocaleString()}</span>
       </div>
     </div>
   {/if}
@@ -74,7 +69,6 @@
     <DynamicForm
       schema={formSchema}
       onsubmit={handleFormSubmit}
-      onsave={handleFormChange}
     />
   {:else}
     <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-8 text-center">

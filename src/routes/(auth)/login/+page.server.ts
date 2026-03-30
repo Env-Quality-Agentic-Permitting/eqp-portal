@@ -34,6 +34,8 @@ export const actions: Actions = {
     }
 
     const returnTo = url.searchParams.get('returnTo') || '/dashboard';
-    redirect(303, returnTo);
+    // Prevent open redirect — only allow relative paths
+    const safePath = returnTo.startsWith('/') && !returnTo.startsWith('//') ? returnTo : '/dashboard';
+    redirect(303, safePath);
   },
 };

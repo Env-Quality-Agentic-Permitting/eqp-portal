@@ -1,18 +1,16 @@
 <script lang="ts">
-  /**
-   * Permit type selection page — applicant chooses which permit to apply for.
-   * Lists all active permit types for this jurisdiction, grouped by category.
-   */
+  import type { PermitType } from '$lib/types';
+
   let { data } = $props();
 
-  const permitTypes = $derived(data.permitTypes as Array<Record<string, unknown>>);
-  const jurisdiction = $derived(data.jurisdiction as Record<string, unknown> | null);
+  const permitTypes = $derived(data.permitTypes as PermitType[]);
+  const jurisdiction = $derived(data.jurisdiction as { agency_name: string } | null);
 
   // Group permit types by category
-  const grouped = $derived(() => {
-    const groups: Record<string, Array<Record<string, unknown>>> = {};
+  const grouped = $derived.by(() => {
+    const groups: Record<string, PermitType[]> = {};
     for (const pt of permitTypes) {
-      const cat = (pt.category as string) ?? 'other';
+      const cat = pt.category ?? 'other';
       if (!groups[cat]) groups[cat] = [];
       groups[cat].push(pt);
     }
@@ -61,7 +59,7 @@
       No permit types are currently available. Please contact the agency for assistance.
     </div>
   {:else}
-    {#each Object.entries(grouped()) as [category, types]}
+    {#each Object.entries(grouped) as [category, types]}
       <div>
         <h3 class="text-lg font-semibold text-gray-800 flex items-center gap-2">
           <span>{categoryIcons[category] ?? '📋'}</span>
@@ -98,5 +96,4 @@
       </div>
     {/each}
   {/if}
-
 </div>

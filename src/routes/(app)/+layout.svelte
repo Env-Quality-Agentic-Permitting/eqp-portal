@@ -15,7 +15,7 @@
     <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-3 sm:px-6 lg:px-8">
       <div class="flex items-center gap-4">
         <h1 class="text-lg font-semibold text-gray-900">EQP Permitting</h1>
-        <nav class="hidden sm:flex sm:gap-4">
+        <nav aria-label="Main navigation" class="hidden sm:flex sm:gap-4">
           <a
             href="/dashboard"
             class="text-sm font-medium text-gray-600 hover:text-gray-900"

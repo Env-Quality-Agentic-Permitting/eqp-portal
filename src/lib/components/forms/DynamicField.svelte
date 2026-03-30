@@ -244,7 +244,7 @@
         oninput={handleInput}
         class="mt-1 {inputClasses} {error ? errorClasses : ''}"
       />
-      {#if type === 'currency' && value}
+      {#if type === 'currency' && value != null && isFinite(Number(value))}
         <p class="mt-1 text-xs text-gray-400">${Number(value).toLocaleString()}</p>
       {/if}
     </div>

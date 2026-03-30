@@ -1,7 +1,9 @@
 <script lang="ts">
   let { data, form } = $props();
 
-  const profile = $derived(data.profile as Record<string, unknown> | null);
+  import type { UserProfile } from '$lib/types';
+
+  const profile = $derived(data.profile as UserProfile | null);
 
   const orgTypes = [
     { value: 'engineering_firm', label: 'Engineering Firm' },
