@@ -1,6 +1,5 @@
 <script lang="ts">
   import { DynamicForm, type FormDefinition, type SelectedFile } from '$lib/components/forms';
-  import { toasts } from '$lib/stores/toast';
 
   let { data, form } = $props();
 
@@ -9,14 +8,12 @@
   const feeInfo = $derived(data.feeInfo as Record<string, unknown> | null);
 
   let submitting = $state(false);
-  let pendingFiles = $state<SelectedFile[]>([]);
 
   function handleFormChange(formData: Record<string, unknown>) {
     // Auto-save callback — could persist draft to server in future
   }
 
   async function handleFormSubmit(formData: Record<string, unknown>, files: SelectedFile[]) {
-    pendingFiles = files;
     submitting = true;
 
     // Submit form data via hidden form (creates the permit)

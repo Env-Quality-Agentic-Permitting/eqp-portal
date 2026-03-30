@@ -24,7 +24,9 @@
 
   // Show agent report when analysis is available (post-review states)
   const showReport = $derived(
-    reports.length > 0 && ['decision', 'waiting', 'terminal', 'terminal_approved', 'terminal_denied'].includes(stateType)
+    reports.length > 0 && (
+      ['decision', 'waiting'].includes(stateType) || stateType.startsWith('terminal')
+    )
   );
 
   // Show RFI response form when state is "waiting" type
