@@ -2,9 +2,6 @@ import type { PageServerLoad } from './$types';
 import { createSupabaseServerClient } from '$lib/server/supabase';
 import { createApiClient, ApiError } from '$lib/server/api';
 
-const ACTIVE_STATUSES = ['submitted', 'processing', 'analysis_failed', 'pending_review', 'awaiting_applicant_response', 'workflow_managed'];
-const COMPLETED_STATUSES = ['approved', 'denied'];
-
 export const load: PageServerLoad = async ({ cookies, url }) => {
   const filter = url.searchParams.get('filter') || 'all';
 
@@ -17,15 +14,23 @@ export const load: PageServerLoad = async ({ cookies, url }) => {
 
   try {
     const api = createApiClient(session.access_token);
-    const result = await api.get<{ permits: Array<Record<string, unknown>> }>('/v1/permits');
+    const result = await api.get<{
+      data?: { permits: Array<Record<string, unknown>> };
+      permits?: Array<Record<string, unknown>>;
+    }>('/v1/permits');
 
-    // Filter out drafts, then apply tab filter
-    let permits = result.permits.filter((p) => p.current_status !== 'draft');
+    let permits = (result.data?.permits ?? result.permits ?? []) as Array<Record<string, unknown>>;
 
     if (filter === 'active') {
-      permits = permits.filter((p) => ACTIVE_STATUSES.includes(p.current_status as string));
+      permits = permits.filter((p) => {
+        const stateType = (p.current_state as Record<string, unknown>)?.state_type as string;
+        return ['initial', 'active', 'decision', 'waiting'].includes(stateType);
+      });
     } else if (filter === 'completed') {
-      permits = permits.filter((p) => COMPLETED_STATUSES.includes(p.current_status as string));
+      permits = permits.filter((p) => {
+        const stateType = (p.current_state as Record<string, unknown>)?.state_type as string;
+        return stateType?.startsWith('terminal') ?? false;
+      });
     }
 
     return { permits, filter };

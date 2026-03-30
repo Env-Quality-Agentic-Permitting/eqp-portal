@@ -1,18 +1,13 @@
 <script lang="ts">
-  /**
-   * Workflow application page — renders the dynamic form for the selected permit type.
-   */
   import { DynamicForm } from '$lib/components/forms';
 
   let { data, form } = $props();
 
   const permitType = $derived(data.permitType as Record<string, unknown>);
-  const formSchema = $derived(data.formSchema as Record<string, unknown> | null);
+  const formSchema = $derived(data.formSchema);
   const feeInfo = $derived(data.feeInfo as Record<string, unknown> | null);
 
-  // Collect form data for submission
   let applicationData = $state<Record<string, unknown>>({});
-  let intentStatement = $state('');
 
   function handleFormChange(formData: Record<string, unknown>) {
     applicationData = formData;
@@ -20,12 +15,11 @@
 
   function handleFormSubmit(formData: Record<string, unknown>) {
     applicationData = formData;
-    // Submit via hidden form
     const hiddenForm = document.getElementById('submit-form') as HTMLFormElement;
     const dataInput = hiddenForm.querySelector('[name="application_data"]') as HTMLInputElement;
     const intentInput = hiddenForm.querySelector('[name="intent_statement"]') as HTMLInputElement;
     dataInput.value = JSON.stringify(formData);
-    intentInput.value = intentStatement || `Application for ${permitType.name}`;
+    intentInput.value = `Application for ${permitType.name}`;
     hiddenForm.requestSubmit();
   }
 </script>
@@ -65,51 +59,27 @@
     </div>
   {/if}
 
-  <!-- Dynamic form (if schema available) or basic form -->
+  <!-- Dynamic form or unavailable message -->
   {#if formSchema}
     <DynamicForm
-      schema={formSchema}
+      schema={formSchema as any}
       initialData={applicationData}
       onsubmit={handleFormSubmit}
       onsave={handleFormChange}
     />
   {:else}
-    <!-- Fallback: basic intent statement form -->
-    <div class="rounded-lg border border-gray-200 bg-white p-6 space-y-6">
-      <div>
-        <h3 class="text-lg font-semibold text-gray-900">Application Details</h3>
-        <p class="mt-1 text-sm text-gray-500">
-          A detailed application form is not yet available for this permit type.
-          Please describe your project below.
-        </p>
-      </div>
-
-      <div>
-        <label for="intent" class="block text-sm font-medium text-gray-700">
-          Project Description <span class="text-red-500">*</span>
-        </label>
-        <textarea
-          id="intent"
-          bind:value={intentStatement}
-          rows="6"
-          placeholder="Describe the activity or project for which you are seeking a permit. Include location, scope, timeline, and any relevant details. (Minimum 20 characters)"
-          class="mt-1 block w-full rounded-md border-0 py-1.5 text-gray-900 shadow-sm ring-1 ring-inset ring-gray-300 placeholder:text-gray-400 focus:ring-2 focus:ring-blue-600 sm:text-sm"
-        ></textarea>
-        <p class="mt-1 text-xs text-gray-400 text-right">
-          {intentStatement.trim().length} characters (minimum 20)
-        </p>
-      </div>
-
-      <div class="flex justify-end">
-        <button
-          type="button"
-          disabled={intentStatement.trim().length < 20}
-          onclick={() => handleFormSubmit({ _basic_submission: true, intent_statement: intentStatement })}
-          class="rounded-md bg-blue-600 px-4 py-2 text-sm font-semibold text-white shadow-sm hover:bg-blue-500 disabled:opacity-50 disabled:cursor-not-allowed"
-        >
-          Submit Application
-        </button>
-      </div>
+    <div class="rounded-lg border border-yellow-200 bg-yellow-50 p-8 text-center">
+      <h3 class="text-lg font-semibold text-yellow-800">Application Not Yet Available</h3>
+      <p class="mt-2 text-sm text-yellow-700">
+        The electronic application form for this permit type is currently being developed.
+        Please contact the agency directly for application instructions.
+      </p>
+      <a
+        href="/apply"
+        class="mt-4 inline-block rounded-md bg-yellow-600 px-4 py-2 text-sm font-medium text-white hover:bg-yellow-500"
+      >
+        Back to Permit Types
+      </a>
     </div>
   {/if}
 </div>

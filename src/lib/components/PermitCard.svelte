@@ -4,10 +4,17 @@
   let { permit }: { permit: Record<string, unknown> } = $props();
 
   const refNumber = $derived(permit.reference_number as string);
-  const status = $derived(permit.current_status as string);
-  const permitType = $derived(permit.permit_type_code === 'air_quality_minor_source' ? 'Air Quality Minor Source' : String(permit.permit_type_code));
+  const currentState = $derived(permit.current_state as Record<string, unknown> | null);
+  const stateLabel = $derived((currentState?.label as string) ?? 'Unknown');
+  const stateType = $derived((currentState?.state_type as string) ?? 'active');
+  const permitTypeName = $derived(
+    (permit.permit_type as Record<string, unknown>)?.name as string
+    ?? String(permit.permit_type_code)
+  );
   const jurisdiction = $derived(permit.jurisdiction_code as string);
-  const submittedAt = $derived(permit.submitted_at ? new Date(permit.submitted_at as string).toLocaleDateString() : 'Draft');
+  const submittedAt = $derived(
+    permit.submitted_at ? new Date(permit.submitted_at as string).toLocaleDateString() : null
+  );
 </script>
 
 <a
@@ -16,10 +23,14 @@
 >
   <div class="flex items-start justify-between">
     <div>
-      <p class="font-semibold text-gray-900">{refNumber || 'Draft'}</p>
-      <p class="mt-1 text-sm text-gray-600">{permitType}</p>
-      <p class="text-sm text-gray-500">{jurisdiction} &middot; {submittedAt}</p>
+      <p class="font-semibold text-gray-900">{refNumber}</p>
+      <p class="mt-1 text-sm text-gray-600">{permitTypeName}</p>
+      {#if submittedAt}
+        <p class="text-sm text-gray-500">{jurisdiction} &middot; {submittedAt}</p>
+      {:else}
+        <p class="text-sm text-gray-500">{jurisdiction}</p>
+      {/if}
     </div>
-    <StatusBadge {status} />
+    <StatusBadge {stateLabel} {stateType} />
   </div>
 </a>

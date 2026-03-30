@@ -14,18 +14,55 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
   const api = createApiClient(session.access_token);
 
   try {
-    const [permit, docsResult, historyResult, reportsResult] = await Promise.all([
-      api.get<Record<string, unknown>>(`/v1/permits/${params.id}`),
+    const [enriched, docsResult, reportsResult, historyResult] = await Promise.all([
+      api.get<{
+        data: {
+          id: string;
+          reference_number: string;
+          jurisdiction_code: string;
+          permit_type_code: string;
+          intent_statement?: string;
+          submitted_at?: string;
+          application_data?: Record<string, unknown>;
+          current_state: {
+            code: string;
+            label: string;
+            state_type: string;
+          };
+          available_transitions: Array<{
+            id: string;
+            label: string;
+            trigger_type: string;
+            requires_comment: boolean;
+          }>;
+          permit_type?: {
+            name: string;
+            category: string;
+          };
+        };
+      }>(`/v1/permits/${params.id}/enriched`),
       api.get<{ documents: Array<Record<string, unknown>> }>(`/v1/permits/${params.id}/documents`),
-      api.get<{ status_history: Array<Record<string, unknown>> }>(`/v1/permits/${params.id}/status-history`),
       api.get<{ reports: Array<Record<string, unknown>> }>(`/v1/permits/${params.id}/reports`),
+      api.get<{
+        data: {
+          history: Array<{
+            from_state: { code: string; label: string } | null;
+            to_state: { code: string; label: string };
+            trigger_type: string;
+            comment?: string;
+            transitioned_at: string;
+          }>;
+        };
+      }>(`/v1/permits/${params.id}/workflow-history`),
     ]);
+
+    const permit = enriched.data ?? enriched;
 
     return {
       permit,
       documents: docsResult.documents,
-      statusHistory: historyResult.status_history,
       reports: reportsResult.reports,
+      workflowHistory: historyResult.data?.history ?? [],
       justSubmitted: url.searchParams.get('submitted') === 'true',
       justResubmitted: url.searchParams.get('resubmitted') === 'true',
     };

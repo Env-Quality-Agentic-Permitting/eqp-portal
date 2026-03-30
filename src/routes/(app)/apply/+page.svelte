@@ -99,10 +99,4 @@
     {/each}
   {/if}
 
-  <!-- Link to legacy flow -->
-  <div class="border-t border-gray-200 pt-4">
-    <a href="/permits/new" class="text-sm text-gray-500 hover:text-gray-700">
-      &larr; Use legacy application form
-    </a>
-  </div>
 </div>
