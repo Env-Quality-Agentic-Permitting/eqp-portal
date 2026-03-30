@@ -17,7 +17,7 @@
   const charCount = $derived(applicantNotes.trim().length);
   const canSubmit = $derived(documentCount > 0 && charCount >= 10);
 
-  function onUploadComplete() {
+  function onUploadComplete(_doc: { filename: string; storage_path: string; size_bytes: number }) {
     documentCount++;
   }
 </script>

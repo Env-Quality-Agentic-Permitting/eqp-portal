@@ -1,12 +1,11 @@
 <script lang="ts">
-  let { reports }: { reports: Array<Record<string, unknown>> } = $props();
+  import type { AgentReport } from '$lib/types';
 
-  // Show the most recent report only
+  let { reports }: { reports: AgentReport[] } = $props();
+
   const latestReport = $derived(reports.length > 0 ? reports[0] : null);
-  const isResubmission = $derived(latestReport && (latestReport.submission_round as number) > 1);
-  const flags = $derived(
-    (latestReport?.compliance_flags as Array<Record<string, unknown>> | undefined) ?? []
-  );
+  const isResubmission = $derived(latestReport && latestReport.submission_round > 1);
+  const flags = $derived(latestReport?.compliance_flags ?? []);
 
   function severityColor(severity: string): string {
     if (severity === 'critical') return 'text-red-700 bg-red-50 border-red-200';
@@ -44,14 +43,14 @@
       </div>
     {/if}
 
-    <!-- Compliance Flags (simplified for applicant) -->
+    <!-- Compliance Flags -->
     {#if flags.length > 0}
       <div class="mt-4">
         <h4 class="text-sm font-medium text-gray-900">Items Identified</h4>
         <ul class="mt-2 space-y-2">
           {#each flags as flag}
-            <li class="rounded border p-3 text-sm {severityColor(flag.severity as string)}">
-              <span class="font-medium">{severityLabel(flag.severity as string)}:</span>
+            <li class="rounded border p-3 text-sm {severityColor(flag.severity)}">
+              <span class="font-medium">{severityLabel(flag.severity)}:</span>
               {flag.description}
             </li>
           {/each}

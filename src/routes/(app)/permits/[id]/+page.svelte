@@ -2,23 +2,24 @@
   import StatusBadge from '$lib/components/StatusBadge.svelte';
   import AgentReportSummary from '$lib/components/AgentReportSummary.svelte';
   import RfiResponseForm from '$lib/components/RfiResponseForm.svelte';
+  import type { EnrichedPermit, WorkflowHistoryEntry, PermitDocument, AgentReport } from '$lib/types';
 
   let { data, form } = $props();
 
-  const permit = $derived(data.permit);
-  const documents = $derived(data.documents);
-  const reports = $derived(data.reports);
-  const workflowHistory = $derived(data.workflowHistory);
-  const justSubmitted = $derived(data.justSubmitted);
-  const justResubmitted = $derived(data.justResubmitted);
+  const permit = $derived(data.permit as EnrichedPermit);
+  const documents = $derived(data.documents as PermitDocument[]);
+  const reports = $derived(data.reports as AgentReport[]);
+  const workflowHistory = $derived(data.workflowHistory as WorkflowHistoryEntry[]);
+  const justSubmitted = $derived(data.justSubmitted as boolean);
+  const justResubmitted = $derived(data.justResubmitted as boolean);
 
-  const refNumber = $derived(permit.reference_number as string);
+  const refNumber = $derived(permit.reference_number);
   const currentState = $derived(permit.current_state);
   const stateLabel = $derived(currentState?.label ?? 'Unknown');
   const stateType = $derived(currentState?.state_type ?? 'active');
   const permitTypeName = $derived(permit.permit_type?.name ?? permit.permit_type_code);
   const submittedAt = $derived(
-    permit.submitted_at ? new Date(permit.submitted_at as string).toLocaleString() : null
+    permit.submitted_at ? new Date(permit.submitted_at).toLocaleString() : null
   );
 
   // Show agent report when analysis is available (post-review states)
@@ -26,22 +27,22 @@
     reports.length > 0 && ['decision', 'waiting', 'terminal', 'terminal_approved', 'terminal_denied'].includes(stateType)
   );
 
-  // Show RFI response form when state is "waiting" type (awaiting applicant response)
+  // Show RFI response form when state is "waiting" type
   const showRfiForm = $derived(stateType === 'waiting');
 
   // Find the most recent reviewer comment from workflow history
-  const reviewerNote = $derived(() => {
+  const reviewerNote = $derived.by(() => {
     if (!workflowHistory || workflowHistory.length === 0) return '';
     const rfiEntry = [...workflowHistory]
       .reverse()
-      .find((e: Record<string, unknown>) => e.trigger_type === 'staff' && e.comment);
-    return (rfiEntry?.comment as string) ?? '';
+      .find((e) => e.trigger_type === 'staff' && e.comment);
+    return rfiEntry?.comment ?? '';
   });
 
   // Current max submission round for new uploads
   const maxRound = $derived(
     documents.length > 0
-      ? Math.max(...documents.map((d: Record<string, unknown>) => d.submission_round as number))
+      ? Math.max(...documents.map((d) => d.submission_round))
       : 1
   );
 
@@ -105,11 +106,11 @@
     </dl>
   </section>
 
-  <!-- RFI Response Form (only when awaiting applicant response) -->
+  <!-- RFI Response Form -->
   {#if showRfiForm}
     <RfiResponseForm
-      permitId={permit.id as string}
-      reviewerNote={reviewerNote()}
+      permitId={permit.id}
+      {reviewerNote}
       submissionRound={maxRound + 1}
     />
   {/if}
@@ -138,7 +139,7 @@
           <li class="flex items-center justify-between py-2 text-sm">
             <span class="text-gray-900">{doc.filename}</span>
             <span class="text-gray-500">
-              {new Date(doc.uploaded_at as string).toLocaleDateString()}
+              {new Date(doc.uploaded_at).toLocaleDateString()}
             </span>
           </li>
         {/each}
@@ -162,7 +163,7 @@
             </div>
             <div class="flex-1 min-w-0">
               <div class="flex items-baseline justify-between gap-2">
-                <p class="text-sm font-medium text-gray-900">{entry.to_state?.label ?? 'State Change'}</p>
+                <p class="text-sm font-medium text-gray-900">{entry.to_state.label}</p>
                 <p class="text-xs text-gray-500 flex-shrink-0">{formatDate(entry.transitioned_at)}</p>
               </div>
               <p class="mt-0.5 text-xs text-gray-500">{triggerLabel(entry.trigger_type)}</p>

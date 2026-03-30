@@ -4,7 +4,7 @@
 
   let { children } = $props();
 
-  const profile = $derived(($page as any).data?.profile);
+  const profile = $derived($page.data?.profile as { full_name?: string; organization_name?: string } | null);
   const displayName = $derived(profile?.full_name ?? 'User');
   const orgName = $derived(profile?.organization_name);
 </script>

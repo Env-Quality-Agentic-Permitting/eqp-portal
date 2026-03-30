@@ -1,25 +1,38 @@
 <script lang="ts">
-  import { DynamicForm } from '$lib/components/forms';
+  import { DynamicForm, type FormDefinition, type SelectedFile } from '$lib/components/forms';
+  import { toasts } from '$lib/stores/toast';
 
   let { data, form } = $props();
 
   const permitType = $derived(data.permitType as Record<string, unknown>);
-  const formSchema = $derived(data.formSchema);
+  const formSchema = $derived(data.formSchema as FormDefinition | null);
   const feeInfo = $derived(data.feeInfo as Record<string, unknown> | null);
 
-  let applicationData = $state<Record<string, unknown>>({});
+  let submitting = $state(false);
+  let pendingFiles = $state<SelectedFile[]>([]);
 
   function handleFormChange(formData: Record<string, unknown>) {
-    applicationData = formData;
+    // Auto-save callback — could persist draft to server in future
   }
 
-  function handleFormSubmit(formData: Record<string, unknown>) {
-    applicationData = formData;
+  async function handleFormSubmit(formData: Record<string, unknown>, files: SelectedFile[]) {
+    pendingFiles = files;
+    submitting = true;
+
+    // Submit form data via hidden form (creates the permit)
     const hiddenForm = document.getElementById('submit-form') as HTMLFormElement;
     const dataInput = hiddenForm.querySelector('[name="application_data"]') as HTMLInputElement;
     const intentInput = hiddenForm.querySelector('[name="intent_statement"]') as HTMLInputElement;
+    const filesInput = hiddenForm.querySelector('[name="pending_files"]') as HTMLInputElement;
     dataInput.value = JSON.stringify(formData);
     intentInput.value = `Application for ${permitType.name}`;
+    // Pass file metadata so server action knows to expect uploads
+    filesInput.value = JSON.stringify(files.map((f) => ({
+      attachmentId: f.attachmentId,
+      filename: f.file.name,
+      mimeType: f.file.type || 'application/pdf',
+      sizeBytes: f.file.size,
+    })));
     hiddenForm.requestSubmit();
   }
 </script>
@@ -62,8 +75,7 @@
   <!-- Dynamic form or unavailable message -->
   {#if formSchema}
     <DynamicForm
-      schema={formSchema as any}
-      initialData={applicationData}
+      schema={formSchema}
       onsubmit={handleFormSubmit}
       onsave={handleFormChange}
     />
@@ -82,10 +94,20 @@
       </a>
     </div>
   {/if}
+
+  {#if submitting}
+    <div class="fixed inset-0 bg-black/20 flex items-center justify-center z-50">
+      <div class="bg-white rounded-lg p-6 shadow-xl text-center">
+        <div class="animate-spin h-8 w-8 border-4 border-blue-600 border-t-transparent rounded-full mx-auto"></div>
+        <p class="mt-3 text-sm text-gray-700">Submitting application...</p>
+      </div>
+    </div>
+  {/if}
 </div>
 
 <!-- Hidden form for server submission -->
 <form id="submit-form" method="POST" action="?/submit" class="hidden">
   <input type="hidden" name="application_data" value="" />
   <input type="hidden" name="intent_statement" value="" />
+  <input type="hidden" name="pending_files" value="" />
 </form>

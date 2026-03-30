@@ -1,19 +1,17 @@
 <script lang="ts">
   import StatusBadge from './StatusBadge.svelte';
+  import type { Permit } from '$lib/types';
 
-  let { permit }: { permit: Record<string, unknown> } = $props();
+  let { permit }: { permit: Permit } = $props();
 
-  const refNumber = $derived(permit.reference_number as string);
-  const currentState = $derived(permit.current_state as Record<string, unknown> | null);
-  const stateLabel = $derived((currentState?.label as string) ?? 'Unknown');
-  const stateType = $derived((currentState?.state_type as string) ?? 'active');
-  const permitTypeName = $derived(
-    (permit.permit_type as Record<string, unknown>)?.name as string
-    ?? String(permit.permit_type_code)
-  );
-  const jurisdiction = $derived(permit.jurisdiction_code as string);
+  const refNumber = $derived(permit.reference_number);
+  const currentState = $derived(permit.current_state);
+  const stateLabel = $derived(currentState?.label ?? 'Unknown');
+  const stateType = $derived(currentState?.state_type ?? 'active');
+  const permitTypeName = $derived(permit.permit_type?.name ?? permit.permit_type_code);
+  const jurisdiction = $derived(permit.jurisdiction_code);
   const submittedAt = $derived(
-    permit.submitted_at ? new Date(permit.submitted_at as string).toLocaleDateString() : null
+    permit.submitted_at ? new Date(permit.submitted_at).toLocaleDateString() : null
   );
 </script>
 

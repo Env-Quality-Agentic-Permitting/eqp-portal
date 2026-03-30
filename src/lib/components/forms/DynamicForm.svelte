@@ -3,80 +3,18 @@
    * DynamicForm — Top-level form component that renders an entire permit
    * application form from a JSON schema definition.
    *
-   * Features:
-   * - Renders all sections with conditional visibility
-   * - Handles repeating sections (emitting units, lots, outfalls)
-   * - Auto-save draft on field changes (debounced)
-   * - Tracks form completion percentage
-   * - Displays attachment upload slots
-   * - E-signature certification
+   * Files are selected during form fill-out but uploaded by the parent page
+   * after permit creation (since we need a permitId for presigned URLs).
    */
   import DynamicSection from './DynamicSection.svelte';
-
-  interface FormField {
-    id: string;
-    type: string;
-    label: string;
-    required?: boolean;
-    placeholder?: string;
-    help?: string;
-    options?: Array<{ value: string; label: string }>;
-    validation?: Record<string, unknown>;
-    width?: string;
-    visible_when?: Record<string, unknown>;
-  }
-
-  interface FormSection {
-    id: string;
-    title: string;
-    description?: string;
-    type?: string;
-    min_entries?: number;
-    max_entries?: number;
-    add_button_label?: string;
-    summary_template?: string;
-    visible_when?: Record<string, unknown>;
-    fields: FormField[];
-    child_sections?: FormSection[];
-  }
-
-  interface AttachmentDef {
-    id: string;
-    label: string;
-    required: boolean;
-    accepted_types: string[];
-    max_size_mb: number;
-    help?: string;
-    regulatory_reference?: string;
-  }
-
-  interface CertificationDef {
-    id: string;
-    title: string;
-    text: string;
-    legal_notice?: string;
-    audit_trail: boolean;
-    signer_requirements: Array<{
-      role: string;
-      description: string;
-      capture_fields: string[];
-    }>;
-  }
-
-  interface FormDefinition {
-    title: string;
-    description?: string;
-    sections: FormSection[];
-    attachments?: AttachmentDef[];
-    certification?: CertificationDef;
-  }
+  import type { FormDefinition, AttachmentDef, SelectedFile } from '$lib/types';
 
   interface Props {
     schema: FormDefinition;
     initialData?: Record<string, unknown>;
     errors?: Record<string, string>;
     readonly?: boolean;
-    onsubmit: (data: Record<string, unknown>) => void;
+    onsubmit: (data: Record<string, unknown>, files: SelectedFile[]) => void;
     onsave?: (data: Record<string, unknown>) => void;
   }
 
@@ -95,13 +33,15 @@
   let certSignerName = $state('');
   let certSignerTitle = $state('');
 
+  // Selected files (uploaded after permit creation by parent)
+  let selectedFiles = $state<Map<string, { file: File; error?: string }>>(new Map());
+
   // Auto-save debounce
   let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
   function handleFieldChange(fieldId: string, value: unknown) {
     formData[fieldId] = value;
 
-    // Debounced auto-save
     if (onsave) {
       if (saveTimeout) clearTimeout(saveTimeout);
       saveTimeout = setTimeout(() => {
@@ -110,13 +50,54 @@
     }
   }
 
+  function handleFileSelect(attachmentId: string, def: AttachmentDef, event: Event) {
+    const input = event.target as HTMLInputElement;
+    const file = input.files?.[0];
+    if (!file) return;
+
+    // Validate file type
+    const ext = '.' + file.name.split('.').pop()?.toLowerCase();
+    if (!def.accepted_types.some((t) => t.toLowerCase() === ext || file.type === t)) {
+      selectedFiles.set(attachmentId, { file, error: `Accepted types: ${def.accepted_types.join(', ')}` });
+      selectedFiles = new Map(selectedFiles);
+      input.value = '';
+      return;
+    }
+
+    // Validate file size
+    const maxBytes = def.max_size_mb * 1024 * 1024;
+    if (file.size > maxBytes) {
+      selectedFiles.set(attachmentId, { file, error: `File exceeds ${def.max_size_mb}MB limit` });
+      selectedFiles = new Map(selectedFiles);
+      input.value = '';
+      return;
+    }
+
+    selectedFiles.set(attachmentId, { file });
+    selectedFiles = new Map(selectedFiles);
+    // Mark in formData for completion tracking
+    formData[`attachment_${attachmentId}`] = file.name;
+  }
+
+  function removeFile(attachmentId: string) {
+    selectedFiles.delete(attachmentId);
+    selectedFiles = new Map(selectedFiles);
+    delete formData[`attachment_${attachmentId}`];
+  }
+
+  function formatSize(bytes: number): string {
+    if (bytes < 1024) return `${bytes} B`;
+    if (bytes < 1024 * 1024) return `${(bytes / 1024).toFixed(1)} KB`;
+    return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+  }
+
   // Count required fields and how many are filled
-  const completionStats = $derived(() => {
+  const completionStats = $derived.by(() => {
     let total = 0;
     let filled = 0;
 
     for (const section of schema.sections) {
-      if (section.type === 'repeating') continue; // Skip repeating for now
+      if (section.type === 'repeating') continue;
       for (const field of section.fields) {
         if (field.required) {
           total++;
@@ -128,17 +109,16 @@
       }
     }
 
-    // Attachments
     if (schema.attachments) {
       for (const att of schema.attachments) {
         if (att.required) {
           total++;
-          if (formData[`attachment_${att.id}`]) filled++;
+          const entry = selectedFiles.get(att.id);
+          if (entry && !entry.error) filled++;
         }
       }
     }
 
-    // Certification
     if (schema.certification) {
       total++;
       if (certificationSigned) filled++;
@@ -149,7 +129,14 @@
 
   function handleSubmit() {
     if (!certificationSigned && schema.certification) {
-      return; // Block submit without certification
+      return;
+    }
+
+    const files: SelectedFile[] = [];
+    for (const [attachmentId, entry] of selectedFiles) {
+      if (!entry.error) {
+        files.push({ attachmentId, file: entry.file });
+      }
     }
 
     onsubmit({
@@ -160,7 +147,7 @@
         signer_title: certSignerTitle,
         signed_at: new Date().toISOString(),
       } : undefined,
-    });
+    }, files);
   }
 </script>
 
@@ -177,11 +164,11 @@
       <div class="flex-1 bg-gray-200 rounded-full h-2">
         <div
           class="bg-blue-600 h-2 rounded-full transition-all duration-300"
-          style="width: {completionStats().percentage}%"
+          style="width: {completionStats.percentage}%"
         ></div>
       </div>
       <span class="text-sm text-gray-500 whitespace-nowrap">
-        {completionStats().filled}/{completionStats().total} required fields ({completionStats().percentage}%)
+        {completionStats.filled}/{completionStats.total} required fields ({completionStats.percentage}%)
       </span>
     </div>
   </div>
@@ -201,45 +188,75 @@
     {#if schema.attachments && schema.attachments.length > 0}
       <div class="border-b border-gray-200 pb-8 mb-8">
         <h3 class="text-lg font-semibold text-gray-900">Required Attachments</h3>
-        <p class="mt-1 text-sm text-gray-500">Upload all required supporting documents.</p>
+        <p class="mt-1 text-sm text-gray-500">
+          Select all required supporting documents. Files will be uploaded when you submit the application.
+        </p>
 
         <div class="mt-4 space-y-4">
           {#each schema.attachments as attachment}
-            <div class="flex items-start gap-4 p-4 bg-gray-50 rounded-lg border border-gray-200">
-              <div class="flex-1">
-                <div class="flex items-center gap-2">
-                  <span class="text-sm font-medium text-gray-900">{attachment.label}</span>
-                  {#if attachment.required}
-                    <span class="text-xs text-red-500 font-medium">Required</span>
+            {@const entry = selectedFiles.get(attachment.id)}
+            <div class="p-4 bg-gray-50 rounded-lg border border-gray-200">
+              <div class="flex items-start gap-4">
+                <div class="flex-1">
+                  <div class="flex items-center gap-2">
+                    <span class="text-sm font-medium text-gray-900">{attachment.label}</span>
+                    {#if attachment.required}
+                      <span class="text-xs text-red-500 font-medium">Required</span>
+                    {:else}
+                      <span class="text-xs text-gray-400">Optional</span>
+                    {/if}
+                  </div>
+                  {#if attachment.help}
+                    <p class="mt-1 text-xs text-gray-500">{attachment.help}</p>
+                  {/if}
+                  {#if attachment.regulatory_reference}
+                    <p class="mt-1 text-xs text-blue-600">{attachment.regulatory_reference}</p>
+                  {/if}
+                  <p class="mt-1 text-xs text-gray-400">
+                    Accepted: {attachment.accepted_types.join(', ')} | Max: {attachment.max_size_mb}MB
+                  </p>
+                </div>
+                <div>
+                  {#if entry && !entry.error}
+                    <div class="flex items-center gap-2">
+                      <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
+                        Selected
+                      </span>
+                      {#if !readonly}
+                        <button
+                          type="button"
+                          onclick={() => removeFile(attachment.id)}
+                          class="text-xs text-red-500 hover:text-red-700"
+                        >
+                          Remove
+                        </button>
+                      {/if}
+                    </div>
                   {:else}
-                    <span class="text-xs text-gray-400">Optional</span>
+                    <label class="rounded-md bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50 cursor-pointer {readonly ? 'opacity-50 pointer-events-none' : ''}">
+                      Select File
+                      <input
+                        type="file"
+                        accept={attachment.accepted_types.join(',')}
+                        class="hidden"
+                        onchange={(e) => handleFileSelect(attachment.id, attachment, e)}
+                        disabled={readonly}
+                      />
+                    </label>
                   {/if}
                 </div>
-                {#if attachment.help}
-                  <p class="mt-1 text-xs text-gray-500">{attachment.help}</p>
-                {/if}
-                {#if attachment.regulatory_reference}
-                  <p class="mt-1 text-xs text-blue-600">{attachment.regulatory_reference}</p>
-                {/if}
-                <p class="mt-1 text-xs text-gray-400">
-                  Accepted: {attachment.accepted_types.join(', ')} | Max: {attachment.max_size_mb}MB
-                </p>
               </div>
-              <div>
-                {#if formData[`attachment_${attachment.id}`]}
-                  <span class="inline-flex items-center rounded-md bg-green-50 px-2 py-1 text-xs font-medium text-green-700 ring-1 ring-inset ring-green-600/20">
-                    Uploaded
-                  </span>
+
+              {#if entry}
+                {#if entry.error}
+                  <p class="mt-2 text-xs text-red-600">{entry.error}</p>
                 {:else}
-                  <button
-                    type="button"
-                    class="rounded-md bg-white px-3 py-2 text-sm font-medium text-gray-700 shadow-sm ring-1 ring-inset ring-gray-300 hover:bg-gray-50"
-                    disabled={readonly}
-                  >
-                    Upload
-                  </button>
+                  <div class="mt-2 flex items-center gap-2 text-xs text-gray-600">
+                    <span>{entry.file.name}</span>
+                    <span class="text-gray-400">({formatSize(entry.file.size)})</span>
+                  </div>
                 {/if}
-              </div>
+              {/if}
             </div>
           {/each}
         </div>

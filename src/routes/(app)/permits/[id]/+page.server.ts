@@ -2,6 +2,7 @@ import type { PageServerLoad, Actions } from './$types';
 import { error, fail, redirect } from '@sveltejs/kit';
 import { createSupabaseServerClient } from '$lib/server/supabase';
 import { createApiClient, ApiError } from '$lib/server/api';
+import type { EnrichedPermit, PermitDocument, AgentReport, WorkflowHistoryEntry } from '$lib/types';
 
 export const load: PageServerLoad = async ({ params, cookies, url }) => {
   const supabase = createSupabaseServerClient(cookies);
@@ -15,54 +16,28 @@ export const load: PageServerLoad = async ({ params, cookies, url }) => {
 
   try {
     const [enriched, docsResult, reportsResult, historyResult] = await Promise.all([
-      api.get<{
-        data: {
-          id: string;
-          reference_number: string;
-          jurisdiction_code: string;
-          permit_type_code: string;
-          intent_statement?: string;
-          submitted_at?: string;
-          application_data?: Record<string, unknown>;
-          current_state: {
-            code: string;
-            label: string;
-            state_type: string;
-          };
-          available_transitions: Array<{
-            id: string;
-            label: string;
-            trigger_type: string;
-            requires_comment: boolean;
-          }>;
-          permit_type?: {
-            name: string;
-            category: string;
-          };
-        };
-      }>(`/v1/permits/${params.id}/enriched`),
-      api.get<{ documents: Array<Record<string, unknown>> }>(`/v1/permits/${params.id}/documents`),
-      api.get<{ reports: Array<Record<string, unknown>> }>(`/v1/permits/${params.id}/reports`),
-      api.get<{
-        data: {
-          history: Array<{
-            from_state: { code: string; label: string } | null;
-            to_state: { code: string; label: string };
-            trigger_type: string;
-            comment?: string;
-            transitioned_at: string;
-          }>;
-        };
-      }>(`/v1/permits/${params.id}/workflow-history`),
+      api.get<{ data: EnrichedPermit } | EnrichedPermit>(`/v1/permits/${params.id}/enriched`),
+      api.get<{ documents: PermitDocument[] }>(`/v1/permits/${params.id}/documents`),
+      api.get<{ reports: AgentReport[] }>(`/v1/permits/${params.id}/reports`),
+      api.get<{ data: { history: WorkflowHistoryEntry[] } } | { history: WorkflowHistoryEntry[] }>(
+        `/v1/permits/${params.id}/workflow-history`
+      ),
     ]);
 
-    const permit = enriched.data ?? enriched;
+    // Handle both { data: ... } wrapped and unwrapped API responses
+    const permit = ('data' in enriched && enriched.data && 'id' in enriched.data)
+      ? enriched.data
+      : enriched as EnrichedPermit;
+
+    const history = ('data' in historyResult && historyResult.data)
+      ? historyResult.data.history
+      : (historyResult as { history: WorkflowHistoryEntry[] }).history ?? [];
 
     return {
       permit,
       documents: docsResult.documents,
       reports: reportsResult.reports,
-      workflowHistory: historyResult.data?.history ?? [],
+      workflowHistory: history,
       justSubmitted: url.searchParams.get('submitted') === 'true',
       justResubmitted: url.searchParams.get('resubmitted') === 'true',
     };
