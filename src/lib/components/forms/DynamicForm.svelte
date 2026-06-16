@@ -6,7 +6,6 @@
    * Files are selected during form fill-out but uploaded by the parent page
    * after permit creation (since we need a permitId for presigned URLs).
    */
-  import { onDestroy } from 'svelte';
   import DynamicSection from './DynamicSection.svelte';
   import type { FormDefinition, AttachmentDef, SelectedFile } from '$lib/types';
 
@@ -40,8 +39,11 @@
   // Auto-save debounce
   let saveTimeout: ReturnType<typeof setTimeout> | null = null;
 
-  onDestroy(() => {
-    if (saveTimeout) clearTimeout(saveTimeout);
+  // Cleanup timeout on component destroy (Svelte 5 pattern)
+  $effect(() => {
+    return () => {
+      if (saveTimeout) clearTimeout(saveTimeout);
+    };
   });
 
   function handleFieldChange(fieldId: string, value: unknown) {

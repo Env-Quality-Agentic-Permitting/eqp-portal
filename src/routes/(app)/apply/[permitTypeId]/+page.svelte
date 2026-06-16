@@ -114,6 +114,17 @@
   }
 </script>
 
+{#if !permitType}
+  <div class="mx-auto max-w-4xl">
+    <div class="rounded-lg border border-red-200 bg-red-50 p-8 text-center">
+      <h3 class="text-lg font-semibold text-red-800">Failed to Load Permit Type</h3>
+      <p class="mt-2 text-sm text-red-700">Could not load the permit type details. Please try again.</p>
+      <a href="/apply" class="mt-4 inline-block rounded-md bg-red-600 px-4 py-2 text-sm font-medium text-white hover:bg-red-500">
+        Back to Permit Types
+      </a>
+    </div>
+  </div>
+{:else}
 <div class="mx-auto max-w-4xl space-y-6">
   <!-- Header -->
   <div class="flex items-center justify-between">
@@ -180,3 +191,4 @@
     </div>
   {/if}
 </div>
+{/if}
